@@ -11,7 +11,22 @@ Chitty Chitty Bank is a desktop teller demo. Choose a branch and employee, find 
 | [Domain model](src/main/java/com/ChittyBankService/Model) and [repositories](src/main/java/com/ChittyBankService/Repository) | Map the banking records to MySQL using JPA. |
 | [Design files](Model) | Contain the StarUML model and early screen mockups. |
 
-## Build locally or in GitHub Codespaces
+## Use the teller in your browser with GitHub Codespaces
+
+1. Open a Codespace on the branch containing this setup. If you already have one, check out the updated branch and choose **Codespaces: Rebuild Container** from the Command Palette. MySQL and the desktop start with the dev container. [Codespaces configuration](.devcontainer/devcontainer.json) · [Compose services](.devcontainer/compose.yaml)
+2. Start the teller from the repository root in the Codespace terminal.
+
+   ```sh
+   ./scripts/start-teller.sh
+   ```
+
+   Leave this terminal open. The launcher builds both JARs, waits for the server to reach MySQL, and opens the JavaFX client on the shared desktop. [Launcher](scripts/start-teller.sh)
+3. In **Ports**, open **Teller desktop** (port **6080**, visibility **Private**) using the globe icon. Click **Connect** and enter the desktop password `vscode`. Both JARs run inside the Codespace. [Desktop connection guide](https://github.com/devcontainers/features/tree/main/src/desktop-lite)
+4. On a fresh database, choose **Oil platform-Kiosk** and **LaRevar**, click **Enter**, find DNI **234**, then open **Deposit**. The EUR account starts at **9,000**. [Sample data](src/main/java/com/ChittyBankService/Controller/IndexController.java)
+
+Press **Ctrl+C** in the launcher terminal to close both JARs. Run the same command to reopen them. Your demo data stays in the MySQL volume when the Codespace stops and resumes. A full rebuild or deletion of the Codespace can remove the volume. [GitHub rebuild and persistence guide](https://docs.github.com/en/codespaces/developing-in-a-codespace/rebuilding-the-container-in-a-codespace)
+
+## Build the JARs locally or in GitHub Codespaces
 
 Open the repository in a Codespace and run the first command below. For a local checkout, install **Liberica JDK 8 Full** for your operating system, set `JAVA_HOME` to that JDK, and put its `bin` directory on `PATH`. The Full edition includes JavaFX. The wrapper downloads Maven and the build runs its tests against an in-memory database. [Liberica JDK installation guide](https://docs.bell-sw.com/liberica-jdk/8u502b9/general/install-guide/) · [Codespaces configuration](.devcontainer/devcontainer.json) · [Maven build](pom.xml)
 

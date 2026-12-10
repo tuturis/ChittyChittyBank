@@ -1,4 +1,4 @@
-name: Build and verify JARs
+name: Build and verify the teller desktop
 
 on:
   pull_request:
@@ -14,39 +14,60 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      mysql:
-        image: mysql:5.7.44
-        env:
-          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
-          MYSQL_DATABASE: chitty_smoke
-          MYSQL_USER: chitty_smoke
-          MYSQL_PASSWORD: smoke-password
-        options: >-
-          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
-          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      COMPOSE_PROJECT_NAME: teller-test-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_FILE: .devcontainer/compose.yaml
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build the Codespaces image
-        run: npx --yes --package @devcontainers/cli@0.92.0 devcontainer build --workspace-folder . --image-name chitty-bank-dev
+      - name: Install the Dev Container CLI
+        run: |
+          npm install --prefix "$RUNNER_TEMP/devcontainer" @devcontainers/cli@0.92.0
+          echo "$RUNNER_TEMP/devcontainer/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Start the Codespaces desktop and MySQL
+        run: devcontainer up --workspace-folder .
 
       - name: Build both JARs and run Maven tests
-        run: |
-          docker run --rm --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
-            chitty-bank-dev ./mvnw -B clean verify
+        run: devcontainer exec --workspace-folder . ./mvnw -B -ntp clean verify
 
-      - name: Run the packaged server and client
-        env:
-          MYSQL_NETWORK: ${{ job.services.mysql.network }}
-          SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/chitty_smoke?useSSL=false
-          SPRING_DATASOURCE_USERNAME: chitty_smoke
-          SPRING_DATASOURCE_PASSWORD: smoke-password
+      - name: Test the packaged JARs on the fresh database
+        run: devcontainer exec --workspace-folder . bash scripts/smoke-test.sh
+
+      - name: Test launcher startup and shutdown
+        run: devcontainer exec --workspace-folder . bash scripts/test-teller-restart.sh
+
+      - name: Recreate MySQL, relaunch and verify the saved customer
         run: |
-          docker run --rm --network "$MYSQL_NETWORK" --volume "$GITHUB_WORKSPACE:/workspace" \
-            --workdir /workspace --env SPRING_DATASOURCE_URL --env SPRING_DATASOURCE_USERNAME \
-            --env SPRING_DATASOURCE_PASSWORD chitty-bank-dev bash scripts/smoke-test.sh
+          original_db=$(docker compose ps -q mysql)
+          test -n "$original_db"
+          docker compose up -d --no-deps --force-recreate --wait mysql
+          test "$(docker compose ps -q mysql)" != "$original_db"
+          devcontainer exec --workspace-folder . bash -c 'nohup ./scripts/start-teller.sh >target/relaunched-teller.log 2>&1 </dev/null &'
+          devcontainer exec --workspace-folder . bash scripts/test-teller-restart.sh verify
+
+      - name: Look up a customer through noVNC in Chromium
+        run: |
+          docker build --tag chitty-browser-test scripts/browser
+          mkdir -p target/browser-evidence
+          docker run --rm --network "container:$(docker compose ps -q app)" \
+            --volume "$GITHUB_WORKSPACE/target/browser-evidence:/evidence" chitty-browser-test
+
+      - name: Upload the teller browser screenshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: teller-browser-screenshot
+          if-no-files-found: error
+          path: target/browser-evidence/teller-browser.png
+
+      - name: Upload the browser state on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: teller-browser-failure
+          if-no-files-found: ignore
+          path: target/browser-evidence/teller-browser-failure.png
 
       - name: Upload the verified JARs
         uses: actions/upload-artifact@v7
@@ -56,3 +77,14 @@ jobs:
           path: |
             target/ChittyChittyBank-0.0.1-server.jar
             target/ChittyChittyBank-0.0.1-client.jar
+
+      - name: Show launcher diagnostics
+        if: failure()
+        run: |
+          for log in target/restart-launcher.log target/relaunched-teller.log target/teller-server.log; do
+            if test -f "$log"; then tail -100 "$log"; fi
+          done
+
+      - name: Remove this run's disposable database and desktop
+        if: always()
+        run: docker compose down --volumes

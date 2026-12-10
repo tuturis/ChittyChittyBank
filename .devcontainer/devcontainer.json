@@ -1,7 +1,15 @@
 {
   "name": "Chitty Chitty Bank",
-  "build": {
-    "dockerfile": "Dockerfile"
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/ChittyChittyBank",
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/devcontainers/features/desktop-lite:1.2.10": {}
   },
-  "remoteUser": "vscode"
+  "forwardPorts": [6080],
+  "portsAttributes": {
+    "6080": { "label": "Teller desktop", "onAutoForward": "notify" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
 }
