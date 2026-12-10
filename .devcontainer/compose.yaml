@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/ChittyChittyBank
+    environment:
+      # desktop-lite checks this at startup to enable its installed password file.
+      VNC_PASSWORD: vscode
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/chittydb?useSSL=false
+      SPRING_DATASOURCE_USERNAME: chitty
+      SPRING_DATASOURCE_PASSWORD: chittychitty
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:5.7.44
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: chittydb
+      MYSQL_USER: chitty
+      MYSQL_PASSWORD: chittychitty
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mysql-data:
