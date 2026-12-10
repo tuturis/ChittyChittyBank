@@ -109,14 +109,33 @@ def saved(dni, *balances):
 
 
 def balance_screen(driver, expected):
-    screenshot, (balance,) = wait_for_words(driver, "balance")
+    _, (balance,) = wait_for_words(driver, "balance")
     x, y = balance[0]
-    rows = Image.open(io.BytesIO(screenshot)).crop((x - 97, y - 45, x + 250, y + 18))
-    text = read_pixels(rows, 3, "--psm", "6")
-    amounts = re.findall(r"(?<![\d.])\d+[.,]\d+\b", text)
-    assert any(Decimal(a.replace(",", ".")) == Decimal(expected) for a in amounts), (expected, text)
-    assert re.search(r"EUR\b", text, re.I), text
-    return screenshot
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        screenshot = driver.get_screenshot_as_png()
+        rows = Image.open(io.BytesIO(screenshot)).crop((x - 40, y - 45, x + 250, y + 18))
+        text = read_pixels(rows, 3, "--psm", "6")
+        amounts = re.findall(r"(?<![\d.])\d+[.,]\d+\b", text)
+        if re.search(r"EUR\b", text, re.I) and any(
+                Decimal(a.replace(",", ".")) == Decimal(expected) for a in amounts):
+            return screenshot
+        time.sleep(0.2)
+    raise AssertionError(f"Expected visible EUR balance {expected}, saw {text!r}")
+
+
+def quote_screen(driver, total):
+    _, (rate,) = wait_for_words(driver, "rate")
+    x, y = rate[0]
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        screenshot = driver.get_screenshot_as_png()
+        rows = Image.open(io.BytesIO(screenshot)).crop((x - 24, y - 14, x + 335, y + 67))
+        quote = read_pixels(rows, 3, "--psm", "6")
+        if all(value in quote for value in ("0.88", "0.09", total)):
+            return screenshot
+        time.sleep(0.2)
+    raise AssertionError(f"Expected the GBP quote with EUR total {total}, saw {quote!r}")
 
 
 def test_teller(driver):
@@ -146,13 +165,13 @@ def test_teller(driver):
     button(driver, "add")
     wait_for_words(driver, "register", "opening")
     keys(driver, "Browser customer", Keys.TAB, customer_dni, Keys.TAB, "1000", Keys.TAB, Keys.SPACE)
-    wait_for_words(driver, customer_dni)
+    wait_for_words(driver, "registered")
     saved(customer_dni, "1000")
     lookup(driver, customer_dni)
     button(driver, "open")
     wait_for_words(driver, "opening")
     keys(driver, "1100", Keys.TAB, Keys.SPACE)
-    wait_for_words(driver, customer_dni)
+    wait_for_words(driver, "opened")
     saved(customer_dni, "1000", "1100")
 
     for action, amount, balance in (("deposit", "12.34", "1012.34"), ("withdraw", "2.34", "1010.00")):
@@ -166,14 +185,14 @@ def test_teller(driver):
 
     for sell, total, balance in ((False, "8.89", "1001.11"), (True, "8.71", "1009.82")):
         button(driver, "exchange")
-        wait_for_words(driver, "quantity", "quote")
+        wait_for_words(driver, "quantity", "gbp")
         keys(driver, Keys.TAB)
         if sell:
-            keys(driver, Keys.END)
+            keys(driver, Keys.SPACE, Keys.END, Keys.ENTER)
         keys(driver, Keys.TAB, Keys.TAB, "10", Keys.TAB, Keys.SPACE)
-        screenshot, _ = wait_for_words(driver, re.escape(total))
+        screenshot = quote_screen(driver, total)
         (EVIDENCE / ("teller-sell.png" if sell else "teller-buy.png")).write_bytes(screenshot)
-        button(driver, "confirm")
+        keys(driver, Keys.TAB, Keys.SPACE)  # Confirm the visible quote.
         balance_screen(driver, balance)
         saved(customer_dni, balance, "1100")
         keys(driver, Keys.ESCAPE)
