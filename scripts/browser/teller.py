@@ -185,11 +185,14 @@ def test_teller(driver):
 
     for sell, total, balance in ((False, "8.89", "1001.11"), (True, "8.71", "1009.82")):
         button(driver, "exchange")
-        wait_for_words(driver, "quantity", "gbp")
-        keys(driver, Keys.TAB)
+        _, (quantity, buy) = wait_for_words(driver, "quantity", "buy")
         if sell:
-            keys(driver, Keys.SPACE, Keys.END, Keys.ENTER)
-        keys(driver, Keys.TAB, Keys.TAB, "10", Keys.TAB, Keys.SPACE)
+            x, y = buy[0]
+            click(driver, (x, y))
+            click(driver, (x, y + 54))  # Sell is the second row in the JavaFX popup.
+        x, y = quantity[0]
+        click(driver, (x + 180, y))
+        keys(driver, "10", Keys.TAB, Keys.SPACE)
         screenshot = quote_screen(driver, total)
         (EVIDENCE / ("teller-sell.png" if sell else "teller-buy.png")).write_bytes(screenshot)
         keys(driver, Keys.TAB, Keys.SPACE)  # Confirm the visible quote.
