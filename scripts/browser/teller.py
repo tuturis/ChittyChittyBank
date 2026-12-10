@@ -203,7 +203,7 @@ def test_teller(driver):
     button(driver, "deposit")
     (EVIDENCE / "teller-workflows.png").write_bytes(balance_screen(driver, "1009.82"))
     keys(driver, Keys.ESCAPE)
-    history, _ = wait_for_words(driver, "transactions", "description", "amount")
+    history, _ = wait_for_words(driver, "transactions", "purchase", "withdrawal")
     (EVIDENCE / "teller-history.png").write_bytes(history)
     print("Browser journey passed: registered and found customer, opened two EUR accounts, "
           "posted deposit and withdrawal, bought and sold GBP, and reopened the final balance.")

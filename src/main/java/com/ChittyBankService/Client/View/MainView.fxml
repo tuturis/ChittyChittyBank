@@ -35,9 +35,9 @@
                                       minHeight="0" VBox.vgrow="ALWAYS">
                               <columns>
                                  <TableColumn fx:id="dateColumn" text="Date / time" minWidth="145" prefWidth="150" maxWidth="175" sortable="false" />
-                                 <TableColumn fx:id="accountColumn" text="Account" prefWidth="68" maxWidth="80" sortable="false" />
-                                 <TableColumn fx:id="descriptionColumn" text="Description" prefWidth="225" sortable="false" />
-                                 <TableColumn fx:id="amountColumn" text="Amount" minWidth="110" prefWidth="115" sortable="false"
+                                 <TableColumn fx:id="accountColumn" text="Account" minWidth="65" prefWidth="68" maxWidth="80" sortable="false" />
+                                 <TableColumn fx:id="descriptionColumn" text="Description" minWidth="170" prefWidth="225" sortable="false" />
+                                 <TableColumn fx:id="amountColumn" text="Amount" minWidth="110" prefWidth="115" maxWidth="138" sortable="false"
                                               style="-fx-alignment: CENTER-RIGHT;" />
                               </columns>
                               <placeholder><Label text="No transactions yet" /></placeholder>
