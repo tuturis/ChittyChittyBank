@@ -14,6 +14,9 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.stage.Window;
 
@@ -114,6 +117,7 @@ public class ClientSmoke {
             });
             check("buy physical GBP", () -> exchange("Buy", "8.89", "1001.11"));
             check("sell physical GBP", () -> exchange("Sell", "8.71", "1009.82"));
+            check("scrollable transaction history follows the customer and confirmed postings", ClientSmoke::transactionHistory);
             if (!failures.isEmpty()) throw new AssertionError("Failed desktop scenarios: " + failures);
             System.out.println("Desktop smoke passed: LaRevar / DNI 234 / EUR 9000; fresh customer "
                     + DNI + " / two EUR accounts / cash and GBP buy + sell / EUR 1009.82");
@@ -195,6 +199,49 @@ public class ClientSmoke {
     private static void selectFixture() {
         find(DNI);
         require(!((Button) control(desk, "depositbtn")).isDisabled(), "Fresh customer lookup failed");
+    }
+
+    private static void transactionHistory() {
+        find("234");
+        TableView<?> table = control(desk, "transactionHistory");
+        require(table.isVisible() && table.getItems().size() == 2, "Expected the seeded customer's two entries");
+        require(rowText(table, 0).contains("EUR Withdraw") && rowText(table, 1).contains("EUR Deposit"),
+                "Expected the seeded withdrawal and deposit, newest first");
+        text(desk, "dniInput", "no-customer-" + DNI);
+        require(table.getItems().isEmpty(), "Editing DNI left the previous customer's history on screen");
+        fire(desk, "findcustomerbtn");
+        require(table.getItems().isEmpty(), "Lookup failure showed a previous customer's history");
+
+        selectFixture();
+        int before = table.getItems().size();
+        dialog("depositbtn", d -> {
+            ((ComboBox<?>) control(d, "accountCombo")).getSelectionModel().select(1);
+            text(d, "amountInput", "0.27");
+            fire(d, "submitButton");
+        });
+        String latest = rowText(table, 0);
+        require(table.getItems().size() == before + 1 && latest.contains("Cash deposit") && latest.contains("+0.27 EUR"),
+                "Confirmed deposit did not appear at the top of the history: " + latest);
+        selectFixture();
+        require(table.getItems().size() == before + 1 && latest.equals(rowText(table, 0)),
+                "Reloaded customer history differs from the confirmed posting");
+
+        int oldest = table.getItems().size() - 1;
+        table.scrollTo(oldest);
+        desk.getRoot().applyCss();
+        desk.getRoot().layout();
+        require(table.lookupAll(".table-row-cell").stream().filter(n -> n instanceof TableRow)
+                        .map(n -> (TableRow<?>) n).anyMatch(row -> row.getIndex() == oldest && !row.isEmpty()),
+                "Could not scroll to the oldest transaction");
+        require(rowText(table, oldest).contains("Opening deposit"), "Oldest entry belongs to a different customer");
+    }
+
+    private static String rowText(TableView<?> table, int row) {
+        StringBuilder text = new StringBuilder();
+        for (TableColumn<?, ?> column : table.getVisibleLeafColumns()) {
+            text.append(column.getCellData(row)).append(' ');
+        }
+        return text.toString();
     }
 
     private static void reloadBalance(String expected) {

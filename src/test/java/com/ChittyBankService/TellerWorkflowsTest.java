@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -120,6 +121,60 @@ public class TellerWorkflowsTest {
         em.persist(entry);
         result.getTransactions().add(entry);
         return result;
+    }
+
+    @Test
+    public void historySpansOnlyThisCustomersAccountsInNewestFirstOrder() throws Exception {
+        int extra = tx.execute(status -> {
+            Customer customer = em.find(Customer.class, owner);
+            Account savings = fundedAccount(em.find(Branch.class, openingOffice), customer, "GBP", "25.50");
+            customer.getAccounts().add(savings);
+            // Older records can belong to the account through its collection alone.
+            Transaction legacy = new Transaction(null, new BigDecimal("-0.12"), "Archived withdrawal");
+            em.persist(legacy);
+            savings.getTransactions().add(legacy);
+            em.flush();
+            jdbc.update("update Transaction set timestamp = ? where id = ?", new Timestamp(946684800000L), legacy.getId());
+            jdbc.update("update Transaction set timestamp = ? where account_id in (?, ?)",
+                    new Timestamp(1609459200000L), account, savings.getId());
+            return savings.getId();
+        });
+        success("/teller/customers", registration("another-" + dni, "3100.00"));
+        JsonNode rows = find(dni).path("transactions");
+        assertTrue("Expected a transaction list", rows.isArray());
+        assertEquals(3, rows.size());
+        assertHistoryEntry(rows.get(0), extra, "GBP", "25.50", "Fixture opening");
+        assertHistoryEntry(rows.get(1), account, "EUR", "2000.00", "Fixture opening");
+        assertEquals(1609459200000L, rows.get(0).path("timestamp").asLong());
+        assertEquals(1609459200000L, rows.get(1).path("timestamp").asLong());
+        assertTrue(rows.get(0).path("id").asInt() > rows.get(1).path("id").asInt());
+        assertHistoryEntry(rows.get(2), extra, "GBP", "-0.12", "Archived withdrawal");
+        assertEquals(946684800000L, rows.get(2).path("timestamp").asLong());
+        int undated = rows.get(0).get("id").asInt();
+        jdbc.update("update Transaction set timestamp = null where id = ?", undated);
+        JsonNode last = find(dni).path("transactions").get(2);
+        assertEquals(undated, last.get("id").asInt());
+        assertTrue(last.get("timestamp").isNull());
+    }
+
+    @Test
+    public void historyIncludesConfirmedCashImmediatelyAndMatchesIndependentLookup() throws Exception {
+        ObjectNode withdraw = command("0.17").put("direction", "WITHDRAW");
+        JsonNode transactions = success(operations + "/cash", withdraw).path("transactions");
+        assertEquals(2, transactions.size());
+        JsonNode newest = transactions.get(0);
+        assertHistoryEntry(newest, account, "EUR", "-0.17", "Cash withdrawal");
+        assertTrue(newest.path("timestamp").isIntegralNumber());
+        assertEquals(transactions, find(dni).path("transactions"));
+        assertEquals(transactions, success(operations + "/cash", withdraw).path("transactions"));
+    }
+
+    private void assertHistoryEntry(JsonNode entry, int accountId, String currency, String amount, String details) {
+        assertTrue(entry.path("id").asInt() > 0);
+        assertEquals(accountId, entry.path("accountId").asInt());
+        assertEquals(currency, entry.path("currency").asText());
+        decimal(amount, entry.get("amount"));
+        assertEquals(details, entry.path("details").asText());
     }
 
     @Test
