@@ -1,32 +1,19 @@
 package com.ChittyBankService.Client;
 
 import java.io.IOException;
-import java.util.List;
 
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
-import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.client.RestTemplateBuilder;
-import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestTemplate;
 
-import com.ChittyBankService.ChittyChittyBankApplication;
 import com.ChittyBankService.Model.Account;
 import com.ChittyBankService.Model.Bank;
 import com.ChittyBankService.Model.Branch;
 import com.ChittyBankService.Model.Customer;
-import com.ChittyBankService.Model.Employee;
 import com.ChittyBankService.Model.Ticker;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import javafx.application.Application;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -34,28 +21,21 @@ import javafx.scene.Scene;
 import javafx.scene.layout.BorderPane;
 import javafx.fxml.FXMLLoader;
 
-@SpringBootApplication
-@EnableAutoConfiguration(exclude = { DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class })
 public class Main extends Application {
 	static Stage stage;
 	static BorderPane Layout;
 
-	public static final Logger log = LoggerFactory.getLogger(Main.class);
+	private static final RestTemplate API = new RestTemplateBuilder()
+			.rootUri(System.getenv().getOrDefault("CHITTY_BANK_SERVER_URL", "http://localhost:8080")
+					.replaceFirst("/+$", ""))
+			.build();
 
 	public static void main(String[] args) {
-		new SpringApplicationBuilder().sources(Main.class).profiles("client").run(args);
 		launch(args);
 	}
 
 	public static Bank restPost() {
-		RestTemplate restTemplate = new RestTemplate();
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity<String> entity = new HttpEntity<String>(headers);
-
-		Bank bank = restTemplate.postForObject("http://10.0.2.2:8080/bank", entity, Bank.class);
-
-		return bank;
+		return postJson("/bank", null, Bank.class);
 	}
 
 	@Override
@@ -95,39 +75,25 @@ public class Main extends Application {
 	}
 
 	public static void postTransaction(Account account) {
-		RestTemplate restTemplate = new RestTemplate();
-
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity<Account> entity = new HttpEntity<Account>(account, headers);
-		Account account1 = restTemplate.postForObject("http://10.0.2.2:8080/account/save", entity, Account.class);
-
+		postJson("/account/save", account, Void.class);
 	}
 
 	public static void postCustomer(Customer customer) {
-		RestTemplate restTemplate = new RestTemplate();
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity<Customer> entity = new HttpEntity<Customer>(customer, headers);
-		Customer cResponse = restTemplate.postForObject("http://10.0.2.2:8080/customer/save", entity, Customer.class);
-
+		postJson("/customer/save", customer, Void.class);
 	}
 
 	public static void postBranch(Branch branch) {
-		RestTemplate restTemplate = new RestTemplate();
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity<Branch> entity = new HttpEntity<Branch>(branch, headers);
-		Branch bResponse = restTemplate.postForObject("http://10.0.2.2:8080/branch/save", entity, Branch.class);
+		postJson("/branch/save", branch, Void.class);
 	}
 
 	public static Ticker[] getTickers() {
-		RestTemplate restTemplate = new RestTemplate();
+		return postJson("/ticker", null, Ticker[].class);
+	}
+
+	private static <T> T postJson(String path, Object body, Class<T> responseType) {
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity entity = new HttpEntity<>(headers);
-		Ticker[] tickers = restTemplate.postForObject("http://10.0.2.2:8080/ticker", entity, Ticker[].class);
-		return tickers;
+		return API.postForObject(path, new HttpEntity<>(body, headers), responseType);
 	}
 
 }

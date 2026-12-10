@@ -9,6 +9,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -25,9 +26,24 @@ public class IndexController {
 	BankRepo bankRepo;
 	@Autowired
 	TickerRepo tickerRepo;
+
+    @Autowired
+    private TransactionTemplate transactions;
 	
     @RequestMapping(value="/bank", method=RequestMethod.POST, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public @ResponseBody Bank index() {
+        List<Bank> banks = bankRepo.findAll();
+        if (!banks.isEmpty()) {
+            return banks.get(0);
+        }
+
+        // A second client must see the first client's committed seed.
+        synchronized (this) {
+            return transactions.execute(status -> findOrCreateBank());
+        }
+    }
+
+    private Bank findOrCreateBank() {
 
     	List<Bank> banks = bankRepo.findAll();
     	
@@ -100,7 +116,7 @@ public class IndexController {
         	
         	
         	tickerRepo.save(gbp);
-    		bankRepo.save(bank);
+            return bankRepo.save(bank);
     		
     	}
         return banks.get(0);
