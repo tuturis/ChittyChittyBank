@@ -94,7 +94,8 @@ public class MainWindowController {
 
     private void showCash(String action) throws IOException {
         if (!reloadSelected()) return;
-        CashController form = new CashController(api, officeId, customer, accountId, this::select, action);
+        CashController form = new CashController(api, officeId, customer, accountId, this::select,
+                selected -> accountId = selected, action);
         app.dialog("Deposit.fxml", action, form, "accountCombo");
     }
 
@@ -102,7 +103,7 @@ public class MainWindowController {
         if (!reloadSelected()) return;
         try {
             SwapController form = new SwapController(api, officeId, customer, accountId, this::select,
-                    api.currencies(officeId));
+                    selected -> accountId = selected, api.currencies(officeId));
             app.dialog("Swap.fxml", "Exchange foreign cash", form, "accountCombo");
         } catch (RestClientException error) {
             status.setText(api.error(error));

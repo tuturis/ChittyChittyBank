@@ -99,6 +99,7 @@ public class ClientSmoke {
                     balance(d, "1000.00");
                 });
             });
+            check("retain selected account across dialogs", ClientSmoke::retainSelectedAccount);
             check("deposit then reload", () -> cash("depositbtn", "12.34", "1012.34"));
             check("withdraw then reload", () -> cash("withdrawbtn", "2.34", "1010.00"));
             check("overdraft rejection", () -> {
@@ -149,6 +150,31 @@ public class ClientSmoke {
             require(((TextField) control(d, "amountInput")).getText().isEmpty(), "Successful amount still submittable");
         });
         reloadBalance(expected);
+    }
+
+    private static void retainSelectedAccount() {
+        selectFixture();
+        dialog("depositbtn", d -> {
+            ComboBox<?> accounts = control(d, "accountCombo");
+            accounts.getSelectionModel().select(1);
+            text(d, "amountInput", "0.01");
+            fire(d, "submitButton");
+            balance(d, "1000.01");
+        });
+        dialog("withdrawbtn", d -> {
+            ComboBox<?> accounts = control(d, "accountCombo");
+            require(accounts.getSelectionModel().getSelectedIndex() == 1, "Withdraw reset to the first account");
+            balance(d, "1000.01");
+            text(d, "amountInput", "0.01");
+            fire(d, "submitButton");
+            balance(d, "1000.00");
+            accounts.getSelectionModel().selectFirst();
+        });
+        dialog("swapbtn", d -> {
+            ComboBox<?> accounts = control(d, "accountCombo");
+            require(accounts.getSelectionModel().getSelectedIndex() == 0, "Exchange lost the account selection");
+            balance(d, "1000.00");
+        });
     }
 
     private static void exchange(String direction, String expectedTotal, String expectedBalance) {

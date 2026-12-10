@@ -2,6 +2,7 @@ package com.ChittyBankService.Client.View;
 
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import com.ChittyBankService.Client.TellerClient;
 import com.ChittyBankService.Teller.TellerApi.Command;
 import com.ChittyBankService.Teller.TellerApi.CustomerView;
@@ -15,8 +16,8 @@ public class CashController extends AccountForm {
     @FXML private Button submitButton;
 
     CashController(TellerClient api, int officeId, CustomerView customer, int accountId,
-                   Consumer<CustomerView> saved, String action) {
-        super(api, officeId, customer, accountId, saved);
+                   Consumer<CustomerView> saved, IntConsumer selectAccount, String action) {
+        super(api, officeId, customer, accountId, saved, selectAccount);
         this.action = action;
     }
 

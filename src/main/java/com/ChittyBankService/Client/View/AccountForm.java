@@ -4,6 +4,7 @@ import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 import com.ChittyBankService.Client.Main;
 import com.ChittyBankService.Client.TellerClient;
@@ -18,20 +19,24 @@ public abstract class AccountForm extends TellerForm {
     final int customerId;
     private final CustomerView initialCustomer;
     private final int initialAccountId;
+    private final IntConsumer selectAccount;
     @FXML protected ComboBox<AccountView> accountCombo;
     @FXML protected Label balanceLabel;
 
-    AccountForm(TellerClient api, int officeId, CustomerView customer, int accountId, Consumer<CustomerView> saved) {
+    AccountForm(TellerClient api, int officeId, CustomerView customer, int accountId,
+                Consumer<CustomerView> saved, IntConsumer selectAccount) {
         super(api, officeId, saved);
         customerId = customer.id;
         initialCustomer = customer;
         initialAccountId = accountId;
+        this.selectAccount = selectAccount;
     }
 
     final void initializeAccounts() {
         accountCombo.setConverter(Main.label(a -> a.id + " " + a.currency));
         accountCombo.valueProperty().addListener((prop, old, selected) -> {
             edited();
+            if (selected != null) selectAccount.accept(selected.id);
             balanceLabel.setText(selected == null ? "" : selected.balance.setScale(2, RoundingMode.HALF_UP).toPlainString());
         });
         showAccounts(initialCustomer, initialAccountId);
