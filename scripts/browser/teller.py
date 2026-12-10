@@ -1,11 +1,15 @@
-"""Use the browser's noVNC canvas for all teller input and assertions."""
+"""Submit operations through noVNC, then independently read the saved accounts."""
 
 import csv
 import io
+import json
 import re
 import subprocess
 import time
 from pathlib import Path
+from decimal import Decimal
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
 from PIL import Image
 from selenium import webdriver
@@ -65,6 +69,45 @@ def click(driver, point):
     actions.perform()
 
 
+def button(driver, pattern, last=False):
+    _, (positions,) = wait_for_words(driver, pattern)
+    click(driver, (max if last else min)(positions, key=lambda p: p[1]))
+
+
+def keys(driver, *values):
+    ActionChains(driver).send_keys(*values).perform()
+
+
+def lookup(driver, value):
+    _, (dni, find) = wait_for_words(driver, "dni", "find")
+    x, y = dni[0]
+    click(driver, (x + 55, y))
+    ActionChains(driver).key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
+    keys(driver, value)
+    click(driver, max(find))
+
+
+def saved(dni, *balances):
+    url = "http://127.0.0.1:8080/teller/customers?" + urlencode({"dni": dni})
+    with urlopen(url, timeout=10) as response:
+        customer = json.load(response, parse_float=Decimal)
+    accounts = sorted(customer["accounts"], key=lambda a: a["id"])
+    actual = [(a["currency"], a["balance"]) for a in accounts]
+    expected = [("EUR", Decimal(amount)) for amount in balances]
+    assert customer["dni"] == dni and actual == expected, (customer, expected)
+
+
+def balance_screen(driver, expected):
+    screenshot, (balance,) = wait_for_words(driver, "balance")
+    x, y = balance[0]
+    rows = Image.open(io.BytesIO(screenshot)).crop((x - 97, y - 45, x + 250, y + 18))
+    text = read_pixels(rows, 3, "--psm", "6")
+    amounts = re.findall(r"(?<![\d.])\d+[.,]\d+\b", text)
+    assert any(Decimal(a.replace(",", ".")) == Decimal(expected) for a in amounts), (expected, text)
+    assert re.search(r"EUR\b", text, re.I), text
+    return screenshot
+
+
 def test_teller(driver):
     driver.get("http://127.0.0.1:6080/")
     wait = WebDriverWait(driver, 30)
@@ -80,24 +123,53 @@ def test_teller(driver):
         ActionChains(driver).send_keys(Keys.HOME, Keys.ENTER).perform()
     click(driver, enter[0])
 
-    _, (dni, find) = wait_for_words(driver, "dni", "find")
-    # The input is immediately to the right of the "Find Customer By DNI" label.
-    x, y = dni[0]
-    click(driver, (x + 55, y))
-    ActionChains(driver).send_keys("234").perform()
-    click(driver, max(find))  # The Find button is to the right of the label.
+    lookup(driver, "234")
     _, (_, deposit) = wait_for_words(driver, "234", "deposit")
     click(driver, deposit[0])
 
-    screenshot, (balance,) = wait_for_words(driver, "balance")
-    # Read the account and balance rows as one block, excluding the background window.
-    x, y = balance[0]
-    account_rows = Image.open(io.BytesIO(screenshot)).crop((x - 97, y - 41, x + 206, y + 15))
-    text = read_pixels(account_rows, 3, "--psm", "6")
-    if not re.search(r"\b\d+\s*EUR\b", text) or not re.search(r"\bbalance\s+9000[.,]0\b", text):
-        raise AssertionError(f"Expected a EUR account with balance 9000.0, saw {text!r}")
-    (EVIDENCE / "teller-browser.png").write_bytes(screenshot)
-    print("Browser check passed: selected Oil platform-Kiosk and LaRevar, found DNI 234, saw EUR 9000.0.")
+    (EVIDENCE / "teller-browser.png").write_bytes(balance_screen(driver, "9000.00"))
+    print("Seeded customer 234 and EUR 9000 verified.", flush=True)
+    ActionChains(driver).key_down(Keys.ALT).send_keys(Keys.F4).key_up(Keys.ALT).perform()
+
+    customer_dni = str(time.time_ns())
+    button(driver, "add")
+    wait_for_words(driver, "register", "opening")
+    keys(driver, "Browser customer", Keys.TAB, customer_dni, Keys.TAB, "1000", Keys.TAB, Keys.SPACE)
+    wait_for_words(driver, customer_dni)
+    saved(customer_dni, "1000")
+    lookup(driver, customer_dni)
+    button(driver, "open")
+    wait_for_words(driver, "opening")
+    keys(driver, "1100", Keys.TAB, Keys.SPACE)
+    wait_for_words(driver, customer_dni)
+    saved(customer_dni, "1000", "1100")
+
+    for action, amount, balance in (("deposit", "12.34", "1012.34"), ("withdraw", "2.34", "1010.00")):
+        button(driver, action)
+        wait_for_words(driver, "amount", "balance")
+        # Account selector is first in keyboard order on opening the modal.
+        keys(driver, Keys.TAB, amount, Keys.TAB, Keys.SPACE)
+        balance_screen(driver, balance)
+        saved(customer_dni, balance, "1100")
+        keys(driver, Keys.ESCAPE)
+
+    for sell, total, balance in ((False, "8.89", "1001.11"), (True, "8.71", "1009.82")):
+        button(driver, "exchange")
+        wait_for_words(driver, "quantity", "quote")
+        keys(driver, Keys.TAB)
+        if sell:
+            keys(driver, Keys.END)
+        keys(driver, Keys.TAB, Keys.TAB, "10", Keys.TAB, Keys.SPACE)
+        wait_for_words(driver, re.escape(total))
+        button(driver, "confirm")
+        balance_screen(driver, balance)
+        saved(customer_dni, balance, "1100")
+        keys(driver, Keys.ESCAPE)
+    lookup(driver, customer_dni)
+    button(driver, "deposit")
+    (EVIDENCE / "teller-workflows.png").write_bytes(balance_screen(driver, "1009.82"))
+    print("Browser journey passed: registered and found customer, opened two EUR accounts, "
+          "posted deposit and withdrawal, bought and sold GBP, and reopened the final balance.")
 
 
 if __name__ == "__main__":
