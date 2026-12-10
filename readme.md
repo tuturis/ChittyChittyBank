@@ -1,53 +1,50 @@
-### ChittyChitty bank application
+# Chitty Chitty Bank
 
-## About
-This project was completed during 2017/2018 Erasmus+ spring stay at [EHU UPV / EHU: University of the Basque Country](https://www.ehu.eus/en) for Software engineering class.
-Project consists of individual work of me ( Artūras Sotničenko ). Supervising was done by teacher JESUS IBAÑEZ MARTINEZ-CONDE.
-Statement of the project can be found in **ChittychittyBank_Statement.pdf** file.
+Chitty Chitty Bank is a desktop teller demo. Choose a branch and employee, find a customer by DNI, and work with their accounts. The JavaFX client has dialogs for opening an account, making deposits and withdrawals, and exchanging currencies using the bank's stored rate and the branch fee. The employee selector uses the demo data and has no password check. [Teller screens and controllers](src/main/java/com/ChittyBankService/Client/View)
 
-## What has been done?
-Inception of the project consisted of the parts
-1. Requirements
-2. Design
-3. Implementation
+## What’s in the repository
 
-Requirements part consisted of use case modeling derived from **Project statement**
-Of this part can be found in **Model/ChittyChittyDiagrams.mdj** (you can open it with [StarUML](https://staruml.io)
+| Component | Role |
+| --- | --- |
+| [JavaFX client](src/main/java/com/ChittyBankService/Client) | Loads FXML screens and sends HTTP requests to the server. |
+| [REST controllers](src/main/java/com/ChittyBankService/Controller) | Handle requests for the bank, branches, customers, accounts, transactions, employees and currency tickers. |
+| [Domain model](src/main/java/com/ChittyBankService/Model) and [repositories](src/main/java/com/ChittyBankService/Repository) | Map the banking records to MySQL using JPA. |
+| [Design files](Model) | Contain the StarUML model and early screen mockups. |
 
-Design part includes modeling of the domain classes derived from use cases done in first part  with the same tool.
+## Build locally or in GitHub Codespaces
 
-Implementation of the project is final application that is built with java. In my case this was REST Server-Client application built on top of [Spring boot](https://spring.io/) and [JavaFX](http://www.oracle.com/technetwork/java/javase/overview/javafx-overview-2158620.html) frameworks with [MySQL](https://www.mysql.com/) datastore
+Open the repository in a Codespace and run the first command below. For a local checkout, install **Liberica JDK 8 Full** for your operating system, set `JAVA_HOME` to that JDK, and put its `bin` directory on `PATH`. The Full edition includes JavaFX. The wrapper downloads Maven and the build runs its tests against an in-memory database. [Liberica JDK installation guide](https://docs.bell-sw.com/liberica-jdk/8u502b9/general/install-guide/) · [Codespaces configuration](.devcontainer/devcontainer.json) · [Maven build](pom.xml)
 
-## How to run this project?
-# Prerequisites
-* Server - Java SDK 1.8, MySql57
-* Client - Java SDK 1.8 
-1. Clone this repository locally.
-2. Import it into IDE of choise.
-3. Create new(empty) database schema.
-4. Change the database connection strings in  **\src\main\resources\application-server.properties** to the ones you just created in *step 2*. You can also change or add other configuration.
-# Now the tricky/hacky part
-# Running the application
-5. If you just want to run this application (Client and Server) from IDE and localhost
-5.1 To run the REST server run the main() from **com.ChittyBankService.ChittyChittyBankApplcation**
-5.2 To run the client on or remote host change ALL connection URL string that are in com.ChittyBankService.Client to server address (@TODO move this to config file **\src\main\resources\application-client.properties**)
-5.2.1 Run **com.ChittyBankService.Client.Main** to launch the client desktop application
+```sh
+./mvnw clean verify
+```
 
-# Building The JAR
+In Windows PowerShell, run `.\mvnw.cmd clean verify`. The runnable files are `target/ChittyChittyBank-0.0.1-server.jar` and `target/ChittyChittyBank-0.0.1-client.jar`. A successful pull request build also offers both files in the **chitty-chitty-bank-jars** artifact on its GitHub Actions run page.
 
-In order to build JAR's there's two ways. Both has it's pros and cons
-## Building the Hacky way (easy way)
+## Run the teller demo locally
 
-1. Comment the main class in **com.ChittyBankService.Client.Main**
-2. Maven Build. This will create Server JAR at target folder ( name could be different ). Move whole folder somewhere safe
-3. Uncomment the main class in **com.ChittyBankService.Client.Main** and comment main class in **com.ChittyBankService.ChittyChittyBankApplcation**
-4. Maven build. This will create Client JAR at target folder ( name could be different ). Move whole folder somewhere safe
+1. Start MySQL and create the `chittydb` database. Hibernate creates the tables on server startup. For a fresh local MySQL 5.7 instance with the demo settings, run the following Docker command and wait for MySQL to report it is ready for connections. [Server settings](src/main/resources/application-server.properties)
 
-## Building the correct way (hard) (with Maven)
+   ```sh
+   docker run --name chitty-bank-mysql -p 127.0.0.1:3306:3306 -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=chittydb -e MYSQL_USER=chitty -e MYSQL_PASSWORD=chittychitty -d mysql:5.7.44
+   ```
 
-1. Configure **pom.xml** to build two JAR files with different main entries (**com.ChittyBankService.Client.Main** and **com.ChittyBankService.ChittyChittyBankApplcation** ). 
-2. Maven Build.
+   To use an existing database, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` in the server terminal. Grant the database user permission to create tables and read and write the demo data in that schema.
 
-Pull request are welcome.
+2. From the repository root, start the server. Its default port is 8080.
 
+   ```sh
+   java -jar target/ChittyChittyBank-0.0.1-server.jar
+   ```
 
+3. In a second terminal on a graphical desktop, start the client. If the server is elsewhere, set `CHITTY_BANK_SERVER_URL` in this terminal. It defaults to `http://localhost:8080`. For a server running in Codespaces, forward its port to your desktop and use the local forwarded address. [Client launcher](src/main/java/com/ChittyBankService/Client/Main.java)
+
+   ```sh
+   java -jar target/ChittyChittyBank-0.0.1-client.jar
+   ```
+
+4. On a fresh database, choose **Oil platform-Kiosk** and **LaRevar**, click **Enter**, look up DNI **234**, then open **Deposit**. The seeded EUR account shows a balance of **9,000**. Closing the dialog leaves the balance intact. [Sample data](src/main/java/com/ChittyBankService/Controller/IndexController.java)
+
+## Project background
+
+Artūras Sotničenko developed this project during his 2017/2018 Erasmus+ spring stay at the University of the Basque Country (UPV/EHU), for a Software Engineering class supervised by Jesús Ibáñez Martínez-Conde. The coursework covers requirements, use-case and domain modeling, and the Java implementation. [Original project statement](ChittychittyBank_Statement.pdf) · [StarUML model](Model/ChittChittyDiagrams.mdj)

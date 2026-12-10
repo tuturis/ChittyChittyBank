@@ -1,0 +1,7 @@
+{
+  "name": "Chitty Chitty Bank",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "vscode"
+}

@@ -1,0 +1,58 @@
+name: Build and verify JARs
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:5.7.44
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: chitty_smoke
+          MYSQL_USER: chitty_smoke
+          MYSQL_PASSWORD: smoke-password
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the Codespaces image
+        run: npx --yes --package @devcontainers/cli@0.92.0 devcontainer build --workspace-folder . --image-name chitty-bank-dev
+
+      - name: Build both JARs and run Maven tests
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
+            chitty-bank-dev ./mvnw -B clean verify
+
+      - name: Run the packaged server and client
+        env:
+          MYSQL_NETWORK: ${{ job.services.mysql.network }}
+          SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/chitty_smoke?useSSL=false
+          SPRING_DATASOURCE_USERNAME: chitty_smoke
+          SPRING_DATASOURCE_PASSWORD: smoke-password
+        run: |
+          docker run --rm --network "$MYSQL_NETWORK" --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace --env SPRING_DATASOURCE_URL --env SPRING_DATASOURCE_USERNAME \
+            --env SPRING_DATASOURCE_PASSWORD chitty-bank-dev bash scripts/smoke-test.sh
+
+      - name: Upload the verified JARs
+        uses: actions/upload-artifact@v7
+        with:
+          name: chitty-chitty-bank-jars
+          if-no-files-found: error
+          path: |
+            target/ChittyChittyBank-0.0.1-server.jar
+            target/ChittyChittyBank-0.0.1-client.jar
