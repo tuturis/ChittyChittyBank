@@ -8,6 +8,7 @@ Chitty Chitty Bank is a desktop teller demo. Choose a branch and employee, find 
 | --- | --- |
 | [JavaFX client](src/main/java/com/ChittyBankService/Client) | Loads FXML screens and sends HTTP requests to the server. |
 | [REST controllers](src/main/java/com/ChittyBankService/Controller) | Handle requests for the bank, branches, customers, accounts, transactions, employees and currency tickers. |
+| [Teller operations](src/main/java/com/ChittyBankService/Teller) | Look up customers by DNI, post account entries and settle foreign cash against an office's inventory. |
 | [Domain model](src/main/java/com/ChittyBankService/Model) and [repositories](src/main/java/com/ChittyBankService/Repository) | Map the banking records to MySQL using JPA. |
 | [Design files](Model) | Contain the StarUML model and early screen mockups. |
 
@@ -25,6 +26,12 @@ Chitty Chitty Bank is a desktop teller demo. Choose a branch and employee, find 
 4. On a fresh database, choose **Oil platform-Kiosk** and **LaRevar**, click **Enter**, find DNI **234**, then open **Deposit**. The EUR account starts at **9,000**. [Sample data](src/main/java/com/ChittyBankService/Controller/IndexController.java)
 
 Press **Ctrl+C** in the launcher terminal to close both JARs. Run the same command to reopen them. Your demo data stays in the MySQL volume when the Codespace stops and resumes. A full rebuild or deletion of the Codespace can remove the volume. [GitHub rebuild and persistence guide](https://docs.github.com/en/codespaces/developing-in-a-codespace/rebuilding-the-container-in-a-codespace)
+
+## Try a teller transaction
+
+1. Choose **Add New Customer**, enter a name and a unique DNI, and register with at least **€1,000**. The teller selects the new customer. Use **Open Account** to open another EUR account with the same minimum. You can find the customer by DNI from another office. [Onboarding and lookup tests](src/test/java/com/ChittyBankService/TellerWorkflowsTest.java)
+2. Choose **Deposit** or **Withdraw**, select the account, and enter an amount such as **12.34**. The dialog shows the saved balance after posting. You can withdraw the full balance. If the amount exceeds it, the dialog keeps your entry and explains the refusal. [Packaged desktop checks](scripts/ClientSmoke.java)
+3. Choose **Exchange** to buy foreign notes from the office or sell them back. Choose your EUR account, direction and foreign quantity, then request a quote. Review the rate, office fee and final EUR amount before confirming. The seeded office holds GBP. In the coursework CAD example, 1,000 CAD at €0.679479 per CAD with a 2.5% fee costs **€696.47** to buy and pays **€662.49** to sell. [Exchange tests](src/test/java/com/ChittyBankService/TellerWorkflowsTest.java) · [Original project statement](ChittychittyBank_Statement.pdf)
 
 ## Build the JARs locally or in GitHub Codespaces
 
@@ -44,7 +51,7 @@ In Windows PowerShell, run `.\mvnw.cmd clean verify`. The runnable files are `ta
    docker run --name chitty-bank-mysql -p 127.0.0.1:3306:3306 -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=chittydb -e MYSQL_USER=chitty -e MYSQL_PASSWORD=chittychitty -d mysql:5.7.44
    ```
 
-   To use an existing database, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` in the server terminal. Grant the database user permission to create tables and read and write the demo data in that schema.
+   To use an existing database, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` in the server terminal. The database user needs permission to create and alter tables and to read and write the demo data. The upgrade widens the stored rate and office fee columns. [Populated MySQL upgrade check](scripts/test-teller-upgrade.sh)
 
 2. From the repository root, start the server. Its default port is 8080.
 

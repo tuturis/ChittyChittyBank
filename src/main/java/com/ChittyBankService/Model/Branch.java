@@ -1,6 +1,7 @@
 package com.ChittyBankService.Model;
 
 import javax.persistence.CascadeType;
+import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
@@ -15,6 +16,7 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 import javafx.util.StringConverter;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -39,7 +41,8 @@ public class Branch {
 	
 	@OneToMany(cascade = CascadeType.ALL)
 	List<Customer> customers;
-	Integer fee;
+	@Column(precision = 19, scale = 6)
+	BigDecimal fee;
 	Date createdat;
 	
 /*	@Transient
@@ -59,7 +62,7 @@ public class Branch {
     };*/
 	
 	public Branch(String name, String address, String phone_no, List<Account> accounts, List<Employee> employees,
-			List<Customer> customers, Integer fee) {
+			List<Customer> customers, BigDecimal fee) {
 		super();
 		this.name = name;
 		this.address = address;
@@ -130,11 +133,11 @@ public class Branch {
 		this.customers = customers;
 	}
 
-	public Integer getFee() {
+	public BigDecimal getFee() {
 		return fee;
 	}
 
-	public void setFee(Integer fee) {
+	public void setFee(BigDecimal fee) {
 		this.fee = fee;
 	}
 

@@ -1,154 +1,88 @@
 package com.ChittyBankService.Client.View;
 
-import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
-
-import javax.persistence.Transient;
-
-import com.ChittyBankService.Client.Main;
-import com.ChittyBankService.Model.Account;
-import com.ChittyBankService.Model.Branch;
-import com.ChittyBankService.Model.Customer;
-import com.ChittyBankService.Model.Ticker;
-import com.ChittyBankService.Model.Transaction;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
+import java.util.Locale;
+import java.util.function.Consumer;
+import com.ChittyBankService.Client.TellerClient;
+import com.ChittyBankService.Teller.TellerApi.Command;
+import com.ChittyBankService.Teller.TellerApi.CustomerView;
+import com.ChittyBankService.Teller.TellerApi.Quote;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.util.StringConverter;
 
-public class SwapController {
-	MainWindowController mwc;
-	ObservableList<Account> accounts = FXCollections.observableArrayList();
-	Customer customer = mwc.customer;
-	Branch branch = mwc.branch;
-	
-	List<Account> branchAccounts;
-	List<Ticker> tickers;
-	Ticker ticker;
-	Account account;
-	Account fromBranchAccount;
-	Account toBranchAccount;
-	Integer fee;
-	BigDecimal a; //amount in base currency
-	BigDecimal t; //total as in *to currency*
-	String fromCurrency;
-	String toCurrency;
-	
-	@FXML 
-	Label fromamount;
-	@FXML 
-	Label toamount;
-	@FXML 
-	Label branchfee;
-	@FXML 
-	Label total;
-	@FXML
-	ComboBox<Account> fromcombo;
-	@FXML
-	ComboBox<Account> tocombo;
-	@FXML
-	TextField amountinput;
-	
-	public void initialize() {
-		branchAccounts = branch.getAccounts();
-		account = customer.getAccounts().get(0);
-		accounts.setAll(customer.getAccounts());
-		fromcombo.setValue(customer.getAccounts().get(0));
-		fromcombo.setItems(accounts);
-		
-		tocombo.setValue(customer.getAccounts().get(0));
-		tocombo.setItems(accounts);
-		tocombo.setConverter(customer.accountConverter);
-		fromcombo.setConverter(customer.accountConverter);
-		
-		fee = branch.getFee();
-		branchfee.setText(fee + " %");
-		
-		comboBalance();
-		comboBalance1();
-		tickers = Arrays.asList(Main.getTickers());
+public class SwapController extends AccountForm {
+    private final List<String> currencies;
+    private Quote quote;
+    @FXML private ComboBox<String> directionCombo, currencyCombo;
+    @FXML private TextField quantityInput;
+    @FXML private Label rateLabel, feeLabel, totalCaption, totalLabel;
+    @FXML private Button quoteButton, confirmButton;
 
-	}
-	@FXML
-	public void updateTotal() {
+    SwapController(TellerClient api, int officeId, CustomerView customer, int accountId,
+                   Consumer<CustomerView> saved, List<String> currencies) {
+        super(api, officeId, customer, accountId, saved);
+        this.currencies = currencies;
+    }
 
-		String amount = amountinput.getText();
-		a = new BigDecimal(amount);
-		fromCurrency = fromcombo.getValue().getCurrency().toString();
-		toCurrency = tocombo.getValue().getCurrency().toString();
-		ticker = tickers.stream()
-                .filter(item -> item.getCurreny().equals(toCurrency))
-                .collect(Collectors.toList()).get(0);
-		t = (a.multiply(ticker.getBid())).subtract((a.multiply(new BigDecimal(fee).divide(new BigDecimal(100)))));
-		total.setText(t.toString());		
-	}
-	public void swapBtn() {
-		
-		Account customerFromAccount = fromcombo.getValue();
-		Account toAccount = tocombo.getValue();
-		
-		List<Transaction> from = customerFromAccount.getTransactions();
-		Transaction transactionFromCustomerAccount = new Transaction(); // ---
-		transactionFromCustomerAccount.setAccount(customerFromAccount);
-		transactionFromCustomerAccount.setAmmount(a.negate());
-		transactionFromCustomerAccount.setDetails("currency SWAP ");
-		from.add(transactionFromCustomerAccount);
-		customerFromAccount.setTransactions(from);
-		
-		List<Transaction> to = toAccount.getTransactions();
-		Transaction transactionToCustomersAccount = new Transaction();
-		transactionToCustomersAccount.setAccount(toAccount);
-		transactionToCustomersAccount.setAmmount(t);
-		transactionToCustomersAccount.setDetails("currency SWAP ");
-		to.add(transactionToCustomersAccount);
-		toAccount.setTransactions(to);
-		
-		fromBranchAccount = branchAccounts.stream()
-				                .filter(item -> item.getCurrency().equals(toCurrency))
-				                .collect(Collectors.toList()).get(0);
-		List<Transaction> fromBranch =  fromBranchAccount.getTransactions();
-		Transaction transactionFromBranchAccount = new Transaction();
-		transactionFromBranchAccount.setAccount(fromBranchAccount);
-		transactionFromBranchAccount.setAmmount(t);
-		transactionFromBranchAccount.setDetails("currency SWAP ");
-		fromBranch.add(transactionFromBranchAccount);
-		fromBranchAccount.setTransactions(fromBranch);
-		
-		toBranchAccount = branchAccounts.stream()
-				                .filter(item -> item.getCurrency().equals(fromCurrency))
-				                .collect(Collectors.toList()).get(0);
-		
-		List<Transaction> toBranch =  toBranchAccount.getTransactions();
-		Transaction transactionToBranchAccount = new Transaction();
-		transactionToBranchAccount.setAccount(toBranchAccount);
-		transactionToBranchAccount.setAmmount(a);
-		transactionToBranchAccount.setDetails("currency SWAP ");
-		toBranch.add(transactionToBranchAccount);
-		toBranchAccount.setTransactions(toBranch);
-		
-		Main.postTransaction(customerFromAccount);
-		Main.postTransaction(toAccount);
-		Main.postTransaction(fromBranchAccount);
-		Main.postTransaction(toBranchAccount);
+    @FXML private void initialize() {
+        initializeAccounts();
+        directionCombo.getItems().setAll("Buy", "Sell");
+        directionCombo.getSelectionModel().selectFirst();
+        currencyCombo.getItems().setAll(currencies);
+        currencyCombo.getSelectionModel().selectFirst();
+        directionCombo.valueProperty().addListener((prop, old, value) -> edited());
+        currencyCombo.valueProperty().addListener((prop, old, value) -> edited());
+        quantityInput.textProperty().addListener((prop, old, value) -> edited());
+        quoteButton.disableProperty().bind(quantityInput.textProperty().isEmpty()
+                .or(currencyCombo.valueProperty().isNull()).or(accountCombo.valueProperty().isNull()));
+        if (currencies.isEmpty()) feedback.setText("This office has no foreign currencies available.");
+    }
 
-	}
-	@FXML
-	public void comboBalance() {
-		String amount = fromcombo.getValue().getBalance().toString();
-		fromamount.setText(amount);
-		
-	}
-	@FXML
-	public void comboBalance1() {
-		String amount = tocombo.getValue().getBalance().toString();
-		toamount.setText(amount);
-	}
+    @Override void edited() {
+        super.edited();
+        quote = null;
+        rateLabel.setText("");
+        feeLabel.setText("");
+        totalLabel.setText("");
+        totalCaption.setText("Sell".equals(directionCombo.getValue()) ? "EUR credit" : "EUR debit");
+        confirmButton.setDisable(true);
+    }
 
-};	
+    private Command exchangeDetails() {
+        Command command = command();
+        command.currency = currencyCombo.getValue();
+        command.direction = directionCombo.getValue().toUpperCase(Locale.ROOT);
+        command.quantity = decimal(quantityInput, "the foreign quantity");
+        return command;
+    }
+
+    @FXML private void getQuote() {
+        submit(() -> {
+            Command command = exchangeDetails();
+            Quote fresh = api.quote(customerId, accountId(), command);
+            if (quote != null && (fresh.rate.compareTo(quote.rate) != 0
+                    || fresh.feePercent.compareTo(quote.feePercent) != 0)) edited();
+            quote = fresh;
+            rateLabel.setText(quote.rate.toPlainString() + " EUR per " + command.currency);
+            feeLabel.setText(quote.fee.toPlainString() + " EUR (" + quote.feePercent.stripTrailingZeros().toPlainString() + "%)");
+            totalLabel.setText(quote.total.toPlainString());
+            feedback.setText("");
+            confirmButton.setDisable(false);
+        });
+    }
+
+    @FXML private void settle() {
+        if (quote == null) return;
+        submit(() -> {
+            Command command = exchangeDetails();
+            command.quotedRate = quote.rate;
+            command.quotedFeePercent = quote.feePercent;
+            confirmed(api.exchange(customerId, accountId(), command));
+            quantityInput.clear();
+            feedback.setText("BUY".equals(command.direction) ? "Purchase confirmed." : "Sale confirmed.");
+        });
+    }
+}

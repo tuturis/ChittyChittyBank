@@ -1,31 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="200.0" prefWidth="400.0" xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.ChittyBankService.Client.View.DepositDialogController">
-   <center>
-         <AnchorPane prefHeight="200.0" prefWidth="600.0" BorderPane.alignment="CENTER">
-            <children>
-               <Label layoutX="262.0" layoutY="112.0" text="Amount" />
-               <Label layoutX="24.0" layoutY="50.0" text="Accounts balance" />
-               <Label fx:id="balanceLabel" layoutX="204.0" layoutY="50.0" text="#BALANCE" />
-                <Label layoutX="8.0" layoutY="14.0" prefHeight="37.0" prefWidth="140.0" style="-fx-padding:10;" text="Deposit to Account " />
-            <TextField fx:id="depositInput" layoutX="335.0" layoutY="108.0" AnchorPane.rightAnchor="7.0">
-               <opaqueInsets>
-                  <Insets right="20.0" />
-               </opaqueInsets></TextField>
-            <Button layoutX="434.0" layoutY="161.0" mnemonicParsing="false" onAction="#depositToCustomerBtn" text="Deposit" />
-            <ComboBox fx:id="accountCombo" layoutX="148.0" layoutY="20.0" onAction="#selectAccount" prefWidth="150.0" />
-            </children>
-         <BorderPane.margin>
-            <Insets right="20.0" />
-         </BorderPane.margin>
-         </AnchorPane>
-   </center>
-  </BorderPane>
+<VBox xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" spacing="12" prefWidth="430">
+    <padding><Insets top="18" right="20" bottom="16" left="20" /></padding>
+    <GridPane hgap="12" vgap="8">
+        <columnConstraints>
+            <ColumnConstraints minWidth="116" />
+            <ColumnConstraints minWidth="210" hgrow="ALWAYS" />
+        </columnConstraints>
+        <Label text="Account" GridPane.rowIndex="0" />
+        <ComboBox fx:id="accountCombo" maxWidth="Infinity" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+        <Label text="Balance (EUR)" GridPane.rowIndex="1" />
+        <Label fx:id="balanceLabel" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+        <Label text="Amount (EUR)" GridPane.rowIndex="2" />
+        <TextField fx:id="amountInput" GridPane.rowIndex="2" GridPane.columnIndex="1" />
+    </GridPane>
+    <HBox spacing="8">
+        <Button fx:id="submitButton" defaultButton="true" onAction="#post" />
+        <Button text="Close" cancelButton="true" onAction="#close" />
+    </HBox>
+    <Label fx:id="feedback" wrapText="true" minHeight="22" />
+</VBox>

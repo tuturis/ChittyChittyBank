@@ -98,10 +98,9 @@ public class Account {
 	public void setTransactions(List<Transaction> transactions) {
 		this.transactions = transactions;
 	}
-	public Double getBalance() {
-		List<Transaction> transactions = this.getTransactions();
-		Double balance =  transactions.stream().mapToDouble(o -> o.getAmmount().doubleValue()).sum();
-		return balance;
+	public BigDecimal getBalance() {
+		return transactions.stream().map(Transaction::getAmmount)
+				.reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
 	}
     
 }

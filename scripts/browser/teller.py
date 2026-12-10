@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from decimal import Decimal
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from PIL import Image
@@ -69,9 +70,9 @@ def click(driver, point):
     actions.perform()
 
 
-def button(driver, pattern, last=False):
+def button(driver, pattern):
     _, (positions,) = wait_for_words(driver, pattern)
-    click(driver, (max if last else min)(positions, key=lambda p: p[1]))
+    click(driver, min(positions, key=lambda p: p[1]))
 
 
 def keys(driver, *values):
@@ -89,12 +90,22 @@ def lookup(driver, value):
 
 def saved(dni, *balances):
     url = "http://127.0.0.1:8080/teller/customers?" + urlencode({"dni": dni})
-    with urlopen(url, timeout=10) as response:
-        customer = json.load(response, parse_float=Decimal)
-    accounts = sorted(customer["accounts"], key=lambda a: a["id"])
-    actual = [(a["currency"], a["balance"]) for a in accounts]
     expected = [("EUR", Decimal(amount)) for amount in balances]
-    assert customer["dni"] == dni and actual == expected, (customer, expected)
+    deadline = time.monotonic() + 8
+    actual = None
+    while time.monotonic() < deadline:
+        try:
+            with urlopen(url, timeout=5) as response:
+                customer = json.load(response, parse_float=Decimal)
+            accounts = sorted(customer["accounts"], key=lambda a: a["id"])
+            actual = [(a["currency"], a["balance"]) for a in accounts]
+            if customer["dni"] == dni and actual == expected:
+                return
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+        time.sleep(0.2)
+    raise AssertionError(f"Saved balances for {dni}: expected {expected}, found {actual}")
 
 
 def balance_screen(driver, expected):
@@ -131,7 +142,7 @@ def test_teller(driver):
     print("Seeded customer 234 and EUR 9000 verified.", flush=True)
     ActionChains(driver).key_down(Keys.ALT).send_keys(Keys.F4).key_up(Keys.ALT).perform()
 
-    customer_dni = str(time.time_ns())
+    customer_dni = str(time.time_ns())[-9:]
     button(driver, "add")
     wait_for_words(driver, "register", "opening")
     keys(driver, "Browser customer", Keys.TAB, customer_dni, Keys.TAB, "1000", Keys.TAB, Keys.SPACE)
@@ -160,7 +171,8 @@ def test_teller(driver):
         if sell:
             keys(driver, Keys.END)
         keys(driver, Keys.TAB, Keys.TAB, "10", Keys.TAB, Keys.SPACE)
-        wait_for_words(driver, re.escape(total))
+        screenshot, _ = wait_for_words(driver, re.escape(total))
+        (EVIDENCE / ("teller-sell.png" if sell else "teller-buy.png")).write_bytes(screenshot)
         button(driver, "confirm")
         balance_screen(driver, balance)
         saved(customer_dni, balance, "1100")

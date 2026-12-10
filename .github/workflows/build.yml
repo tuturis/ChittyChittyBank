@@ -20,6 +20,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # The upgrade test builds the previous shipped schema.
 
       - name: Install the Dev Container CLI
         run: |
@@ -35,6 +37,9 @@ jobs:
       - name: Test the packaged JARs on the fresh database
         run: devcontainer exec --workspace-folder . bash scripts/smoke-test.sh
 
+      - name: Verify the upgrade of a populated MySQL database
+        run: bash scripts/test-teller-upgrade.sh
+
       - name: Test launcher startup and shutdown
         run: devcontainer exec --workspace-folder . bash scripts/test-teller-restart.sh
 
@@ -47,19 +52,23 @@ jobs:
           devcontainer exec --workspace-folder . bash -c 'nohup ./scripts/start-teller.sh >target/relaunched-teller.log 2>&1 </dev/null &'
           devcontainer exec --workspace-folder . bash scripts/test-teller-restart.sh verify
 
-      - name: Look up a customer through noVNC in Chromium
+      - name: Complete the teller journey through noVNC in Chromium
         run: |
           docker build --tag chitty-browser-test scripts/browser
           mkdir -p target/browser-evidence
           docker run --rm --network "container:$(docker compose ps -q app)" \
             --volume "$GITHUB_WORKSPACE/target/browser-evidence:/evidence" chitty-browser-test
 
-      - name: Upload the teller browser screenshot
+      - name: Upload the seeded and new customer browser evidence
         uses: actions/upload-artifact@v7
         with:
           name: teller-browser-screenshot
           if-no-files-found: error
-          path: target/browser-evidence/teller-browser.png
+          path: |
+            target/browser-evidence/teller-browser.png
+            target/browser-evidence/teller-buy.png
+            target/browser-evidence/teller-sell.png
+            target/browser-evidence/teller-workflows.png
 
       - name: Upload the browser state on failure
         if: failure()

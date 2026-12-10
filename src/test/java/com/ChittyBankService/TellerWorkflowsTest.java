@@ -208,6 +208,15 @@ public class TellerWorkflowsTest {
     }
 
     @Test
+    public void cashConcurrentRetriesOfOneCommandPostOnce() throws Exception {
+        ObjectNode deposit = command("125.40").put("direction", "DEPOSIT");
+        Callable<Integer> retry = () -> postResult(operations + "/cash", deposit).getResponse().getStatus();
+        assertEquals(Arrays.asList(200, 200), race(retry, retry));
+        assertAccount(find(dni), account, openingOffice, "2125.40");
+        assertLedger(account, 2, "2125.40");
+    }
+
+    @Test
     public void exchangeQuotesAndSettlesWorkedBuyAndSellAgainstOfficeStock() throws Exception {
         JsonNode currencies = body(mvc.perform(get("/teller/offices/" + counter + "/currencies"))
                 .andExpect(status().isOk()).andReturn());
