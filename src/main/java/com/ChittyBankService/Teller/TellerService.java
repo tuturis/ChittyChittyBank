@@ -13,7 +13,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.http.HttpStatus.*;
@@ -245,11 +247,20 @@ public class TellerService {
         result.id = customer.getId();
         result.dni = customer.getDni();
         result.name = customer.getName();
+        result.transactions = em.createQuery("select new " + TransactionView.class.getName()
+                        + "(t.id, a.id, a.currency, t.details, t.timestamp, t.ammount) "
+                        + "from Customer c join c.accounts a join a.transactions t where c = :customer "
+                        + "order by t.timestamp desc, t.id desc", TransactionView.class)
+                .setParameter("customer", customer).getResultList();
+        Map<Integer, BigDecimal> balances = new HashMap<>();
+        for (TransactionView posting : result.transactions) {
+            balances.merge(posting.accountId, posting.amount, BigDecimal::add);
+        }
         for (Account account : customer.getAccounts()) {
             AccountView item = new AccountView();
             item.id = account.getId();
             item.currency = account.getCurrency();
-            item.balance = account.getBalance();
+            item.balance = balances.getOrDefault(account.getId(), BigDecimal.ZERO.setScale(2));
             if (account.getBranch() != null) {
                 item.officeId = account.getBranch().getId();
             } else if (customer.getBranches().size() == 1) {

@@ -2,6 +2,7 @@ package com.ChittyBankService.Teller;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 /** JSON messages exchanged by the teller and the server. */
@@ -26,6 +27,28 @@ public final class TellerApi {
         public String name;
         public String dni;
         public List<AccountView> accounts = new ArrayList<>();
+        public List<TransactionView> transactions = new ArrayList<>();
+    }
+
+    public static class TransactionView {
+        public Integer id;
+        public Integer accountId;
+        public String currency;
+        public String details;
+        public Long timestamp;
+        public BigDecimal amount;
+
+        public TransactionView() {}
+
+        public TransactionView(Integer id, Integer accountId, String currency, String details,
+                               Date postedAt, BigDecimal amount) {
+            this.id = id;
+            this.accountId = accountId;
+            this.currency = currency;
+            this.details = details;
+            this.timestamp = postedAt == null ? null : postedAt.getTime();
+            this.amount = amount;
+        }
     }
 
     public static class AccountView {
