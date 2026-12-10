@@ -48,10 +48,6 @@ In order to build JAR's there's two ways. Both has it's pros and cons
 1. Configure **pom.xml** to build two JAR files with different main entries (**com.ChittyBankService.Client.Main** and **com.ChittyBankService.ChittyChittyBankApplcation** ). 
 2. Maven Build.
 
-# Some considerations 
-* There're bugs in client.
-* I forgot.
-
 Pull request are welcome.
 
 
