@@ -69,6 +69,7 @@ jobs:
             target/browser-evidence/teller-buy.png
             target/browser-evidence/teller-sell.png
             target/browser-evidence/teller-workflows.png
+            target/browser-evidence/teller-history.png
 
       - name: Upload the browser state on failure
         if: failure()

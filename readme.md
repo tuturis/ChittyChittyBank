@@ -29,6 +29,8 @@ Press **Ctrl+C** in the launcher terminal to close both JARs. Run the same comma
 
 ## Try a teller transaction
 
+Find a customer by DNI to see **Transactions** beneath their name. Scroll the list to see older entries across their accounts. Each row shows the posting time, account, description and signed amount with currency. [Customer screen](src/main/java/com/ChittyBankService/Client/View/MainView.fxml)
+
 1. Choose **Add New Customer**, enter a name and a unique DNI, and register with at least **€1,000**. The teller selects the new customer. Use **Open Account** to open another EUR account with the same minimum. You can find the customer by DNI from another office. [Onboarding and lookup tests](src/test/java/com/ChittyBankService/TellerWorkflowsTest.java)
 2. Choose **Deposit** or **Withdraw**, select the account, and enter an amount such as **12.34**. The dialog shows the saved balance after posting. You can withdraw the full balance. If the amount exceeds it, the dialog keeps your entry and explains the refusal. [Packaged desktop checks](scripts/ClientSmoke.java)
 3. Choose **Exchange** to buy foreign notes from the office or sell them back. Choose your EUR account, direction and foreign quantity, then request a quote. Review the rate, office fee and final EUR amount before confirming. The seeded office holds GBP. In the coursework CAD example, 1,000 CAD at €0.679479 per CAD with a 2.5% fee costs **€696.47** to buy and pays **€662.49** to sell. [Exchange tests](src/test/java/com/ChittyBankService/TellerWorkflowsTest.java) · [Original project statement](ChittychittyBank_Statement.pdf)

@@ -4,9 +4,12 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
 
 <BorderPane prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1">
    <center>
@@ -23,8 +26,23 @@
                         <Button fx:id="depositbtn" layoutX="16.0" layoutY="55.0" mnemonicParsing="false" onAction="#depositBtn" text="Deposit" />
                         <Button fx:id="withdrawbtn" layoutX="84.0" layoutY="55.0" mnemonicParsing="false" onAction="#withdrawBtn" text="Withdraw" />
                         <Button fx:id="swapbtn" layoutX="163.0" layoutY="55.0" mnemonicParsing="false" onAction="#swapBtn" text="Exchange" />
-                        <Label fx:id="status" layoutX="16.0" layoutY="105.0" wrapText="true" prefWidth="560" />
                         <Button fx:id="accountbtn" layoutX="250.0" layoutY="55.0" mnemonicParsing="false" onAction="#accountBtn" text="Open Account" />
+                        <VBox spacing="5" AnchorPane.topAnchor="100" AnchorPane.bottomAnchor="12"
+                              AnchorPane.leftAnchor="16" AnchorPane.rightAnchor="16">
+                           <Label fx:id="status" maxWidth="Infinity" wrapText="true" />
+                           <Label fx:id="historyTitle" text="Transactions" />
+                           <TableView fx:id="transactionHistory" accessibleText="Customer transactions" visible="false"
+                                      minHeight="0" VBox.vgrow="ALWAYS">
+                              <columns>
+                                 <TableColumn fx:id="dateColumn" text="Date / time" minWidth="145" prefWidth="150" maxWidth="175" sortable="false" />
+                                 <TableColumn fx:id="accountColumn" text="Account" minWidth="65" prefWidth="68" maxWidth="80" sortable="false" />
+                                 <TableColumn fx:id="descriptionColumn" text="Description" minWidth="170" prefWidth="225" sortable="false" />
+                                 <TableColumn fx:id="amountColumn" text="Amount" minWidth="110" prefWidth="115" maxWidth="138" sortable="false"
+                                              style="-fx-alignment: CENTER-RIGHT;" />
+                              </columns>
+                              <placeholder><Label text="No transactions yet" /></placeholder>
+                           </TableView>
+                        </VBox>
                      </children>
                   </AnchorPane>
             </content>
