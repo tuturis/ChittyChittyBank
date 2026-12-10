@@ -34,11 +34,10 @@
                            <TableView fx:id="transactionHistory" accessibleText="Customer transactions" visible="false"
                                       minHeight="0" VBox.vgrow="ALWAYS">
                               <columns>
-                                 <TableColumn fx:id="dateColumn" text="Date / time" prefWidth="148" sortable="false" />
-                                 <TableColumn fx:id="accountColumn" text="Account" prefWidth="68" sortable="false" />
-                                 <TableColumn fx:id="descriptionColumn" text="Description" prefWidth="225" sortable="false"
-                                              style="-fx-wrap-text: true;" />
-                                 <TableColumn fx:id="amountColumn" text="Amount" prefWidth="110" sortable="false"
+                                 <TableColumn fx:id="dateColumn" text="Date / time" minWidth="145" prefWidth="150" maxWidth="175" sortable="false" />
+                                 <TableColumn fx:id="accountColumn" text="Account" prefWidth="68" maxWidth="80" sortable="false" />
+                                 <TableColumn fx:id="descriptionColumn" text="Description" prefWidth="225" sortable="false" />
+                                 <TableColumn fx:id="amountColumn" text="Amount" minWidth="110" prefWidth="115" sortable="false"
                                               style="-fx-alignment: CENTER-RIGHT;" />
                               </columns>
                               <placeholder><Label text="No transactions yet" /></placeholder>

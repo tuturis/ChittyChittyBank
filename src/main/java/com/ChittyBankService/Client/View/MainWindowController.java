@@ -16,9 +16,11 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 
 public class MainWindowController {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -49,6 +51,17 @@ public class MainWindowController {
         });
         accountColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(row.getValue().accountId.toString()));
         descriptionColumn.setCellValueFactory(row -> new ReadOnlyStringWrapper(row.getValue().details));
+        descriptionColumn.setCellFactory(column -> new TableCell<TransactionView, String>() {
+            private final Tooltip fullDescription = new Tooltip();
+
+            @Override
+            protected void updateItem(String description, boolean empty) {
+                super.updateItem(description, empty);
+                setText(empty ? null : description);
+                fullDescription.setText(getText());
+                setTooltip(empty || description == null ? null : fullDescription);
+            }
+        });
         amountColumn.setCellValueFactory(row -> {
             TransactionView posting = row.getValue();
             BigDecimal amount = posting.amount;
