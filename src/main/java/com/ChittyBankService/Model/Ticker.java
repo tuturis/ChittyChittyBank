@@ -1,5 +1,6 @@
 package com.ChittyBankService.Model;
 
+import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
@@ -21,6 +22,7 @@ public class Ticker {
     @GeneratedValue(strategy = GenerationType.AUTO)
 	Integer id;
 	String curreny;
+	@Column(precision = 30, scale = 8)
 	BigDecimal rate;
 	BigDecimal ask;
 	BigDecimal bid;
@@ -77,4 +79,3 @@ public class Ticker {
 	}
 	
 }
- 

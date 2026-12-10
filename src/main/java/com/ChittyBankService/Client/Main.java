@@ -1,99 +1,62 @@
 package com.ChittyBankService.Client;
 
 import java.io.IOException;
+import java.util.function.Function;
 
-import org.springframework.boot.web.client.RestTemplateBuilder;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.web.client.RestTemplate;
-
-import com.ChittyBankService.Model.Account;
-import com.ChittyBankService.Model.Bank;
-import com.ChittyBankService.Model.Branch;
-import com.ChittyBankService.Model.Customer;
-import com.ChittyBankService.Model.Ticker;
-
+import com.ChittyBankService.Client.View.LoginController;
 import javafx.application.Application;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
+import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.BorderPane;
-import javafx.fxml.FXMLLoader;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import javafx.util.StringConverter;
 
 public class Main extends Application {
-	static Stage stage;
-	static BorderPane Layout;
+    private Stage stage;
+    private BorderPane layout;
 
-	private static final RestTemplate API = new RestTemplateBuilder()
-			.rootUri(System.getenv().getOrDefault("CHITTY_BANK_SERVER_URL", "http://localhost:8080")
-					.replaceFirst("/+$", ""))
-			.build();
+    public static void main(String[] args) {
+        launch(args);
+    }
 
-	public static void main(String[] args) {
-		launch(args);
-	}
+    @Override
+    public void start(Stage primary) throws IOException {
+        stage = primary;
+        layout = FXMLLoader.load(Main.class.getResource("View/MainWindow.fxml"));
+        stage.setTitle("Chitty Chitty Bank");
+        stage.setScene(new Scene(layout));
+        showView("LoginView.fxml", new LoginController(this, new TellerClient()));
+        stage.show();
+    }
 
-	public static Bank restPost() {
-		return postJson("/bank", null, Bank.class);
-	}
+    public void showView(String resource, Object controller) throws IOException {
+        layout.setCenter(load(resource, controller));
+    }
 
-	@Override
-	public void start(Stage stage) throws IOException {
-		this.stage = stage;
-		showStage("View/MainWindow.fxml", "Chitty Chitty Bank");
-		loadView("View/LoginView.fxml");
-	}
+    public void dialog(String resource, String title, Object controller, String focusId) throws IOException {
+        Stage dialog = new Stage();
+        Scene scene = new Scene(load(resource, controller));
+        dialog.setTitle(title);
+        dialog.initOwner(stage);
+        dialog.initModality(Modality.WINDOW_MODAL);
+        dialog.setScene(scene);
+        dialog.setOnShown(event -> Platform.runLater(() -> scene.lookup("#" + focusId).requestFocus()));
+        dialog.showAndWait();
+    }
 
-	public void showStage(String resource, String title) throws IOException {
-		FXMLLoader loader = new FXMLLoader();
-		loader.setLocation(Main.class.getResource(resource));
-		Layout = loader.load();
-		Scene scene = new Scene(Layout);
-		stage.setTitle(title);
-		stage.setScene(scene);
-		stage.show();
-	}
+    private Parent load(String resource, Object controller) throws IOException {
+        FXMLLoader loader = new FXMLLoader(Main.class.getResource("View/" + resource));
+        loader.setController(controller);
+        return loader.load();
+    }
 
-	public static void showDialog(String resource, String title) throws IOException {
-		// @TODO move string parameters to enum class
-		FXMLLoader loader = new FXMLLoader();
-		loader.setLocation(Main.class.getResource(resource));
-		Stage dialog = new Stage();
-		Scene scene = new Scene(loader.load());
-		dialog.setTitle(title);
-		dialog.initModality(Modality.WINDOW_MODAL);
-		dialog.initOwner(stage);
-		dialog.setScene(scene);
-		dialog.showAndWait();
-	}
-
-	public static void loadView(String resource) throws IOException {
-		FXMLLoader loader = new FXMLLoader();
-		loader.setLocation(Main.class.getResource(resource));
-		Layout.setCenter(loader.load());
-	}
-
-	public static void postTransaction(Account account) {
-		postJson("/account/save", account, Void.class);
-	}
-
-	public static void postCustomer(Customer customer) {
-		postJson("/customer/save", customer, Void.class);
-	}
-
-	public static void postBranch(Branch branch) {
-		postJson("/branch/save", branch, Void.class);
-	}
-
-	public static Ticker[] getTickers() {
-		return postJson("/ticker", null, Ticker[].class);
-	}
-
-	private static <T> T postJson(String path, Object body, Class<T> responseType) {
-		HttpHeaders headers = new HttpHeaders();
-		headers.setContentType(MediaType.APPLICATION_JSON);
-		return API.postForObject(path, new HttpEntity<>(body, headers), responseType);
-	}
-
+    public static <T> StringConverter<T> label(Function<T, String> display) {
+        return new StringConverter<T>() {
+            @Override public String toString(T value) { return value == null ? "" : display.apply(value); }
+            @Override public T fromString(String value) { throw new UnsupportedOperationException(); }
+        };
+    }
 }

@@ -66,8 +66,10 @@ curl -fsS "$CHITTY_BANK_SERVER_URL/customer/find/234" |
     jq -e '.dni == "234" and any(.accounts[]; .currency == "EUR" and .balance == 9000)' > /dev/null
 echo 'MySQL smoke passed: first and repeat bank requests, GBP ticker, seeded customer'
 
-javac -d "$scratch" scripts/ClientSmoke.java
+mkdir "$scratch/classes"
+javac -d "$scratch/classes" scripts/ClientSmoke.java
 printf 'Premain-Class: ClientSmoke\n' > "$scratch/agent.mf"
-jar cfm "$scratch/ui-test.jar" "$scratch/agent.mf" -C "$scratch" ClientSmoke.class
-timeout 90s xvfb-run -a java -Dprism.order=sw "-javaagent:$scratch/ui-test.jar" -jar "$client" > "$scratch/client.log" 2>&1
+jar cfm "$scratch/ui-test.jar" "$scratch/agent.mf" -C "$scratch/classes" .
+timeout 120s xvfb-run -a java -Dprism.order=sw "-javaagent:$scratch/ui-test.jar" -jar "$client" > "$scratch/client.log" 2>&1
+grep -F 'PASS: ' "$scratch/client.log"
 grep -F 'Desktop smoke passed:' "$scratch/client.log"

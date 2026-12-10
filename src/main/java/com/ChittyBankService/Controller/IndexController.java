@@ -94,7 +94,7 @@ public class IndexController {
     		oilplatformkiosk.setAddress("64°00'18.7\"N 0°22'46.8\"E");
     		oilplatformkiosk.setName("Oil platform-Kiosk");
     		oilplatformkiosk.setPhone_no("00987987456");
-    		oilplatformkiosk.setFee(1);
+            oilplatformkiosk.setFee(BigDecimal.ONE);
     		oilplatformkiosk.setAccounts(branchAccounts);
     		oilplatformkiosk.setEmployees(employees);
     		oilplatformkiosk.setCustomers(customers);
@@ -109,9 +109,9 @@ public class IndexController {
     		bank.setBranches(branches);
     		
         	Ticker gbp = new Ticker();
-        	gbp.setAsk(new BigDecimal(0.88));
-        	gbp.setBid(new BigDecimal(0.87));
-        	gbp.setRate(new BigDecimal(0.88));
+            gbp.setAsk(new BigDecimal("0.88"));
+            gbp.setBid(new BigDecimal("0.87"));
+            gbp.setRate(new BigDecimal("0.88"));
         	gbp.setCurreny("GBP");
         	
         	

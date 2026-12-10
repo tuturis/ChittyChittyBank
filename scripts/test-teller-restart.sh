@@ -8,8 +8,7 @@ receipt=target/restart-customer.json
 if [[ ${1:-} == verify ]]; then
     dni=$(jq -er .dni "$receipt")
     curl -fsS --retry-connrefused --retry 60 --retry-delay 2 --retry-max-time 150 \
-        "$api/customer/find/$dni" | jq -se --slurpfile saved "$receipt" \
-        'length == 1 and .[0].id == $saved[0].id and .[0].dni == $saved[0].dni and .[0].name == $saved[0].name'
+        "$api/teller/customers?dni=$dni" | jq -se --slurpfile saved "$receipt" '.[0] == $saved[0]'
     echo "Customer $dni survived MySQL container replacement"
     exit 0
 fi
@@ -50,10 +49,13 @@ else
     }
 fi
 
-dni="smoke-$(cat /proc/sys/kernel/random/uuid)"
-jq -n --arg dni "$dni" '{dni: $dni, name: "Persistence check", accounts: [], branches: []}' |
-    curl -fsS --header 'Content-Type: application/json' --data-binary @- "$api/customer/save" > "$receipt"
-jq -se --arg dni "$dni" 'length == 1 and .[0].id != null and .[0].dni == $dni and .[0].name == "Persistence check"' "$receipt"
+request_id=$(cat /proc/sys/kernel/random/uuid)
+dni="smoke-$request_id"
+office=$(curl -fsS -X POST -H 'Content-Type: application/json' "$api/bank" | jq -er '.branches[0].id')
+jq -n --arg dni "$dni" --arg id "$request_id" --argjson office "$office" \
+    '{dni: $dni, requestId: $id, name: "Persistence check", officeId: $office, amount: 1000}' |
+    curl -fsS --header 'Content-Type: application/json' --data-binary @- "$api/teller/customers" > "$receipt"
+jq -e --arg dni "$dni" '.id != null and .dni == $dni and (.accounts | length) == 1 and .accounts[0].balance == 1000' "$receipt"
 
 kill -TERM "$launcher"
 status=0
